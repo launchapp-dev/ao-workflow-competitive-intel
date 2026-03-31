@@ -1,0 +1,43 @@
+competitors:
+  - id: competitor-alpha
+    name: "Competitor Alpha"
+    urls:
+      pricing: "https://competitor-alpha.com/pricing"
+      features: "https://competitor-alpha.com/features"
+      changelog: "https://competitor-alpha.com/changelog"
+      blog_rss: "https://competitor-alpha.com/blog/rss"
+    monitoring:
+      track_pricing: true
+      track_features: true
+      track_announcements: true
+    notes: "Direct competitor — same market segment, similar pricing tier"
+
+  - id: competitor-beta
+    name: "Competitor Beta"
+    urls:
+      pricing: "https://competitor-beta.io/plans"
+      features: "https://competitor-beta.io/product"
+      changelog: "https://competitor-beta.io/releases"
+      blog_rss: "https://competitor-beta.io/blog/feed.xml"
+    monitoring:
+      track_pricing: true
+      track_features: true
+      track_announcements: true
+    notes: "Upmarket competitor — enterprise focus, premium pricing"
+
+  - id: competitor-gamma
+    name: "Competitor Gamma"
+    urls:
+      pricing: "https://competitor-gamma.dev/pricing"
+      features: "https://competitor-gamma.dev/docs"
+    monitoring:
+      track_pricing: true
+      track_features: true
+      track_announcements: false
+    notes: "Open-source competitor — free tier threat, developer-focused"
+
+settings:
+  critical_price_change_threshold: 15   # % change triggers critical alert
+  notable_price_change_threshold: 5     # % change triggers notable alert
+  max_announcement_age_days: 7          # Only surface announcements from last 7 days
+  scrape_timeout_secs: 30              # Playwright page load timeout

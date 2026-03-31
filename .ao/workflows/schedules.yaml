@@ -1,0 +1,10 @@
+schedules:
+  - id: daily-monitor
+    cron: "0 7 * * *"
+    workflow_ref: competitive-intel
+    enabled: true
+
+  - id: weekly-deep-dive
+    cron: "0 8 * * 1"
+    workflow_ref: weekly-deep-dive
+    enabled: true

@@ -1,0 +1,227 @@
+phases:
+  load-config:
+    mode: command
+    command:
+      program: bash
+      args:
+        - "-c"
+        - |
+          echo "=== Loading competitor config ===" && \
+          cat config/competitors.yaml && \
+          echo "" && \
+          echo "=== Our product config ===" && \
+          cat config/our-product.yaml && \
+          echo "" && \
+          echo "=== Creating today's snapshot directory ===" && \
+          mkdir -p data/snapshots/$(date +%Y-%m-%d) && \
+          mkdir -p data/changes && \
+          mkdir -p data/analysis && \
+          mkdir -p reports/daily && \
+          mkdir -p reports/weekly && \
+          echo "Config loaded. Date: $(date +%Y-%m-%d)"
+      cwd_mode: project_root
+      timeout_secs: 30
+
+  scrape-competitors:
+    mode: agent
+    agent: scraper
+    directive: |
+      Today's date is available via the `date` command. Start by reading the competitor
+      configuration from config/competitors.yaml to get the full list of competitors to monitor.
+
+      For each competitor in the config:
+      1. Use Playwright MCP to navigate to their pricing URL. Wait for the page to fully load
+         (including JS-rendered content). Extract all pricing plans: plan name, monthly price,
+         annual price (if different), currency, and the full feature list for each plan.
+      2. Use Playwright MCP to navigate to their product/features URL. Extract current product
+         names, key capabilities, and any "new" or "updated" badges on the page.
+      3. Use fetch MCP to retrieve their blog_rss URL (if present in config). Extract post titles,
+         dates, and summaries for entries published in the last 7 days.
+      4. Write the structured data to data/snapshots/YYYY-MM-DD/<competitor-id>.json where
+         YYYY-MM-DD is today's date.
+
+      Expected JSON structure per competitor:
+      {
+        "competitor_id": "competitor-alpha",
+        "timestamp": "2024-01-15T07:00:00Z",
+        "source_urls": { "pricing": "...", "features": "..." },
+        "pricing": [
+          { "plan": "Starter", "price_monthly": 29, "price_annual": 24, "currency": "USD",
+            "features": ["feature 1", "feature 2"] }
+        ],
+        "products": [
+          { "name": "Core Product", "description": "...", "is_new": false }
+        ],
+        "features": ["capability 1", "capability 2"],
+        "announcements": [
+          { "title": "...", "date": "2024-01-14", "summary": "..." }
+        ],
+        "scrape_errors": []
+      }
+
+      If a page fails to load, set the relevant field to null and add an error entry.
+      Save all snapshots before completing this phase.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    retry_policy:
+      max_attempts: 2
+      backoff_secs: 30
+
+  detect-changes:
+    mode: agent
+    agent: change-detector
+    directive: |
+      Load today's scraped snapshots from data/snapshots/YYYY-MM-DD/ (use today's date).
+      Read config/competitors.yaml to know which competitors are being tracked.
+
+      For each competitor:
+      1. Query the Memory MCP knowledge graph for entities named "<competitor-id>-pricing",
+         "<competitor-id>-features", and "<competitor-id>-products". These hold the last
+         known state. If no entity exists, this is the first run — create baseline entities.
+      2. Compare the current snapshot against the stored state:
+         - Pricing changes: calculate the exact % change for each plan price
+         - New/removed plans: flag them explicitly
+         - Feature changes: additions, removals, renames
+         - Announcement changes: new posts since last stored state
+      3. Update the Memory MCP entities with the current state for future comparisons.
+         Store entities with relations capturing the full current snapshot JSON.
+      4. Write the consolidated change summary to data/changes/YYYY-MM-DD.json:
+         {
+           "date": "YYYY-MM-DD",
+           "competitors_checked": [...],
+           "changes": [
+             { "competitor_id": "...", "type": "pricing|feature|product|announcement",
+               "description": "...", "magnitude": "..." }
+           ],
+           "no_changes": ["competitor-gamma"]
+         }
+
+      Use sequential-thinking MCP to carefully reason through complex or ambiguous changes
+      before classifying them.
+
+      After writing the change file, output your verdict decision as the final content:
+      {
+        "verdict": "critical|notable|routine",
+        "reasoning": "Concise explanation of what drove this verdict"
+      }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+      valid_verdicts:
+        - critical
+        - notable
+        - routine
+
+  analyze-impact:
+    mode: agent
+    agent: analyst
+    directive: |
+      Read the change summary from data/changes/YYYY-MM-DD.json (today's date).
+      Read our product positioning from config/our-product.yaml for context.
+
+      Use sequential-thinking MCP to structure your strategic analysis:
+
+      Step 1: For each detected change, classify:
+        - Is this a threat to our differentiation or market share?
+        - Does this create an opportunity for us?
+        - Is this part of a trend (query Memory MCP for historical change patterns)?
+
+      Step 2: Assess impact level for each change:
+        - HIGH: directly threatens our core value proposition or competitive position
+        - MEDIUM: affects adjacent areas, may influence buying decisions
+        - LOW: informational only, no immediate action needed
+
+      Step 3: Generate a specific recommendation for each HIGH and MEDIUM impact change.
+      Recommendations must be concrete: "Adjust pricing on [plan] to [action]" not
+      "Consider adjusting pricing."
+
+      Write your analysis to data/analysis/YYYY-MM-DD.json:
+      {
+        "date": "YYYY-MM-DD",
+        "overall_threat_level": "high|medium|low",
+        "changes": [
+          {
+            "competitor_id": "...",
+            "change_description": "...",
+            "impact": "high|medium|low",
+            "category": "pricing|feature|product|announcement",
+            "threat_assessment": "...",
+            "opportunity": "...",
+            "recommendation": "..."
+          }
+        ]
+      }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  generate-briefing:
+    mode: agent
+    agent: briefing-writer
+    directive: |
+      Generate today's executive briefing. Today's date: use `date` command to get YYYY-MM-DD.
+
+      1. Read data/changes/YYYY-MM-DD.json for the raw change list
+      2. Read data/analysis/YYYY-MM-DD.json for strategic analysis (if it exists — if not,
+         this is a routine day, note "No significant changes detected" in the briefing)
+      3. Read templates/daily-briefing.md for the expected format
+      4. Read config/our-product.yaml and config/competitors.yaml to build the competitive matrix
+
+      Write the briefing to reports/daily/YYYY-MM-DD.md following this structure:
+      - Alert level header (CRITICAL / NOTABLE / ROUTINE) with date
+      - Executive summary (exactly 3 bullets, each ≤25 words)
+      - Key changes section (ranked HIGH → MEDIUM → LOW, each with: what happened, why it matters, action)
+      - Competitive pricing matrix (ASCII table: Us + all tracked competitors)
+      - Recommended actions (numbered, concrete, owner-assignable)
+      - Footer with generation timestamp
+
+      If it's Monday (weekly briefing day), ALSO write a weekly trend summary to
+      reports/weekly/YYYY-WW.md that covers:
+      - Week-over-week competitive movement summary
+      - 4-week trend per competitor (query Memory MCP for historical briefings)
+      - Strategic outlook for the coming week
+    capabilities:
+      mutates_state: false
+      writes_files: true
+
+  validate-briefing:
+    mode: agent
+    agent: analyst
+    directive: |
+      Review the generated briefing at reports/daily/YYYY-MM-DD.md (today's date).
+      Also check reports/weekly/YYYY-WW.md if today is Monday.
+
+      Validate against these criteria:
+      1. **Factual accuracy**: Every claim in the briefing must be traceable to data in
+         data/changes/YYYY-MM-DD.json or data/analysis/YYYY-MM-DD.json. Flag any
+         unsupported claims.
+      2. **Completeness**: Are all HIGH-impact changes from the analysis covered?
+         Is anything significant omitted?
+      3. **Actionability**: Are all recommendations specific and actionable?
+         Vague recommendations like "monitor the situation" do not pass.
+      4. **Formatting**: Is the executive summary exactly 3 bullets? Does the briefing
+         have all required sections? Is the competitive matrix present and accurate?
+      5. **Clarity**: Would a CEO with 2 minutes to read this understand the competitive
+         situation and know what to do?
+
+      Output your decision:
+      - "pass" if all criteria are met
+      - "rework" if any criteria fail — include specific, actionable feedback for the writer
+
+      Decision format:
+      {
+        "verdict": "pass|rework",
+        "reasoning": "What passed or what specifically needs to be fixed"
+      }
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+      valid_verdicts:
+        - pass
+        - rework

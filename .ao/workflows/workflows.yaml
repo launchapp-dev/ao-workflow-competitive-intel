@@ -1,0 +1,49 @@
+default_workflow_ref: competitive-intel
+
+workflows:
+  - id: competitive-intel
+    name: "Competitive Intelligence Monitor"
+    description: "Daily competitor monitoring pipeline — scrape websites, detect changes, analyze strategic impact, generate executive briefing"
+    phases:
+      - load-config
+      - scrape-competitors
+      - detect-changes:
+          on_verdict:
+            critical:
+              target: analyze-impact
+            notable:
+              target: analyze-impact
+            routine:
+              target: generate-briefing
+      - analyze-impact
+      - generate-briefing
+      - validate-briefing:
+          on_verdict:
+            rework:
+              target: generate-briefing
+          max_rework_attempts: 3
+    post_success:
+      notify:
+        message: "Competitive briefing ready: reports/daily/{{date}}.md"
+
+  - id: weekly-deep-dive
+    name: "Weekly Competitive Deep Dive"
+    description: "Extended weekly analysis — trend patterns, market positioning shifts, strategic outlook"
+    phases:
+      - load-config
+      - scrape-competitors
+      - detect-changes:
+          on_verdict:
+            critical:
+              target: analyze-impact
+            notable:
+              target: analyze-impact
+            routine:
+              target: generate-briefing
+      - analyze-impact
+      - generate-briefing
+      - validate-briefing:
+          on_verdict:
+            rework:
+              target: generate-briefing
+          max_rework_attempts: 2

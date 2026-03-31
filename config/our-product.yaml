@@ -1,0 +1,56 @@
+product:
+  name: "Our Product"
+  tagline: "The fastest way to build and ship automated workflows"
+
+  plans:
+    - name: "Starter"
+      price: 29
+      currency: "USD"
+      billing: "monthly"
+      price_annual: 23
+      key_features:
+        - "5 active workflows"
+        - "10,000 task runs/month"
+        - "3 team members"
+        - "Email notifications"
+        - "Community support"
+
+    - name: "Pro"
+      price: 99
+      currency: "USD"
+      billing: "monthly"
+      price_annual: 79
+      key_features:
+        - "Unlimited workflows"
+        - "100,000 task runs/month"
+        - "25 team members"
+        - "API access"
+        - "Priority support"
+        - "Advanced analytics"
+
+    - name: "Enterprise"
+      price: null
+      billing: "custom"
+      key_features:
+        - "All Pro features"
+        - "Unlimited team members"
+        - "SSO / SAML"
+        - "Dedicated infrastructure"
+        - "SLA guarantee"
+        - "Dedicated success manager"
+
+  differentiators:
+    - "AI-native workflow orchestration"
+    - "Multi-model agent support"
+    - "Built-in MCP server ecosystem"
+    - "Real-time collaboration on workflows"
+    - "One-click workflow deployment"
+
+  target_segments:
+    - "SaaS product teams automating internal operations"
+    - "Engineering teams replacing manual DevOps tasks"
+    - "Founders building AI-powered products"
+
+  known_weaknesses:
+    - "No mobile app"
+    - "Limited data transformation primitives vs. dedicated ETL tools"
